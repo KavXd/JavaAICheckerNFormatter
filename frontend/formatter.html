@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en" class="bg-gray-900 text-white">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Java Code Formatter</title>
+
+  <!-- Tailwind config BEFORE Tailwind CSS -->
+  <script>
+    tailwind = {
+      config: {
+        theme: {
+          extend: {
+            colors: {
+              lightbg: '#f9fafb',
+              primary: '#1e293b',
+              secondary: '#334155',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Prism.js (Syntax Highlighting) -->
+  <link href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.css" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-java.min.js"></script>
+
+  <style>
+    html, body { height: 100%; transition: background 0.3s, color 0.3s; }
+    #editor { height: 400px; border-radius: 0.5rem; }
+    .spinner {
+      border: 4px solid rgba(255,255,255,0.1);
+      border-left-color: #3b82f6;
+      border-radius: 50%;
+      width: 24px;
+      height: 24px;
+      animation: spin 1s linear infinite;
+      display: inline-block;
+      margin-left: 10px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    body.light-mode { background-color: #f9fafb; color: #000; }
+    body.light-mode nav { background-color: #cbd5e1; color: #1e293b; }
+    body.light-mode nav a { color: #1e293b; }
+    body.light-mode nav a:hover { color: #2563eb; }
+    body.light-mode nav a.active,
+    body.light-mode nav a.font-semibold,
+    body.light-mode nav a.border-b-2 { color: #2563eb; border-color: #2563eb; }
+    body.light-mode #outputContainer { background-color: #e2e8f0; color: #1e293b; border-color: #cbd5e1; }
+    body.light-mode pre code { background-color: #f9fafb !important; color: #1e293b !important; }
+  </style>
+</head>
+
+<body class="flex flex-col items-center p-6 gap-4 bg-gray-900 text-white transition-colors duration-300">
+
+  <!-- Navbar -->
+  <nav class="w-full bg-primary text-white shadow-md">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex justify-between items-center">
+      <a href="/" class="text-xl font-bold hover:text-blue-400 transition duration-300">Java Tools</a>
+      <div class="flex items-center space-x-6">
+        <a href="/index.html" class="hover:text-blue-400 transition duration-300">Error Checker</a>
+        <a href="/formatter.html" class="hover:text-blue-400 transition duration-300">Formatter</a>
+        <button id="modeToggle" class="px-3 py-1 rounded bg-gray-700 hover:bg-gray-600 transition duration-300">Light Mode</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="flex justify-between items-center w-full max-w-4xl mb-4">
+    <h1 class="text-3xl font-bold">✨ Java Code Formatter</h1>
+  </div>
+
+  <div class="flex gap-4 mt-2">
+    <button id="importBtn" class="bg-yellow-600 hover:bg-yellow-700 px-4 py-2 rounded text-white font-semibold">
+      📂 Import Java File
+    </button>
+    <input type="file" id="fileInput" accept=".java" class="hidden">
+
+    <button id="exportBtn" class="bg-green-600 hover:bg-green-700 px-4 py-2 rounded text-white font-semibold">
+      💾 Export Java File
+    </button>
+  </div>
+
+  <p class="text-gray-400 mb-4 text-center max-w-4xl">Paste your Java code below and click "Format Code"</p>
+
+  <div id="editor" class="w-full max-w-4xl border border-gray-700 rounded shadow-md"></div>
+
+  <button
+    id="formatBtn"
+    class="bg-blue-600 hover:bg-blue-700 px-6 py-2 rounded text-white font-semibold mt-4"
+  >
+    Format Code
+  </button>
+
+  <div
+    id="outputContainer"
+    class="relative w-full max-w-4xl bg-secondary p-4 rounded mt-4 text-sm text-gray-300 border border-gray-700"
+  >
+    <div id="output">Formatted code will appear here...</div>
+  </div>
+
+  <!-- RequireJS and Monaco Editor loader -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js"></script>
+  <script src="https://unpkg.com/monaco-editor@0.44.0/min/vs/loader.js"></script>
+
+  <script>
+    // Light/Dark Mode Toggle
+    const modeToggle = document.getElementById('modeToggle');
+    modeToggle.addEventListener('click', () => {
+      const body = document.body;
+      const isLight = body.classList.toggle('light-mode');
+      modeToggle.textContent = isLight ? 'Dark Mode' : 'Light Mode';
+      if (window.editor) {
+        monaco.editor.setTheme(isLight ? 'vs' : 'vs-dark');
+      }
+    });
+
+    // Load Monaco Editor
+    require.config({ paths: { vs: 'https://unpkg.com/monaco-editor@0.44.0/min/vs' } });
+    require(['vs/editor/editor.main'], function () {
+      window.editor = monaco.editor.create(document.getElementById('editor'), {
+        value: [
+          'public class Main {',
+          '    public static void main(String[] args) {',
+          '        System.out.println("Hello, world!");',
+          '    }',
+          '}',
+        ].join('\n'),
+        language: 'java',
+        theme: 'vs-dark',
+        fontSize: 14,
+        minimap: { enabled: false },
+        automaticLayout: true,
+      });
+
+      // Import formatter logic
+      if (document.getElementById('formatBtn')) {
+        import('./formatter.js').catch(e => console.warn('Error loading formatter.js', e));
+      }
+    });
+
+    // Spinner helper
+    function createSpinner() {
+      const spinner = document.createElement('span');
+      spinner.classList.add('spinner');
+      return spinner;
+    }
+
+    // Format button logic
+    document.getElementById('formatBtn').addEventListener('click', async () => {
+      const code = window.editor.getValue();
+      const output = document.getElementById('output');
+      output.innerHTML = 'Formatting...';
+      output.appendChild(createSpinner());
+
+      try {
+        const res = await fetch('/api/format', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code }),
+        });
+        const data = await res.json();
+        let result = data.result || 'No response.';
+
+        // Render formatted code block
+        result = `<pre class="group relative"><code class="language-java">${escapeHtml(result)}</code></pre>`;
+        output.innerHTML = result;
+        Prism.highlightAll();
+      } catch (e) {
+        output.textContent = 'Server error occurred.';
+      }
+    });
+
+    // EXPORT Java code
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      const code = window.editor.getValue();
+      const blob = new Blob([code], { type: 'text/plain' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'MyJavaCode.java';
+      link.click();
+    });
+
+    // IMPORT Java file
+    document.getElementById('importBtn').addEventListener('click', () => {
+      document.getElementById('fileInput').click();
+    });
+
+    document.getElementById('fileInput').addEventListener('change', async (event) => {
+      const file = event.target.files[0];
+      if (file && file.name.endsWith('.java')) {
+        const text = await file.text();
+        window.editor.setValue(text);
+      } else {
+        alert('Please upload a valid .java file.');
+      }
+    });
+
+    // Navbar active link highlighter
+    (function() {
+      const currentPath = window.location.pathname;
+      const navLinks = document.querySelectorAll('nav a[href]');
+      navLinks.forEach(link => {
+        const linkPath = new URL(link.href).pathname;
+        if (linkPath === currentPath || 
+           (linkPath === '/' && (currentPath === '/formatter.html'))) {
+          link.classList.add('font-semibold', 'text-blue-400', 'border-b-2', 'border-blue-400');
+        } else {
+          link.classList.remove('font-semibold', 'text-blue-400', 'border-b-2', 'border-blue-400');
+        }
+      });
+    })();
+
+    function escapeHtml(html) {
+      return html.replace(/&/g, '&amp;')
+                 .replace(/</g, '&lt;')
+                 .replace(/>/g, '&gt;');
+    }
+  </script>
+</body>
+</html>
